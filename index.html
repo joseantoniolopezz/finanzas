@@ -32,6 +32,7 @@
   .barra button { border: none; border-radius: 12px; padding: 10px 14px; font: inherit; font-weight: 800; }
   .barra .si { background: #6C63FF; color: #fff; }
   .barra .no { background: #F3F2F8; color: #8B8FA3; }
+  #btnFid { display: none; }
   .msg { color: #8B8FA3; font-size: 14px; min-height: 18px; text-align: center; }
 </style>
 <script>
@@ -49,7 +50,7 @@ function unb64(s) { return Uint8Array.from(atob(s), function (c) { return c.char
 function rnd(n) { return crypto.getRandomValues(new Uint8Array(n)); }
 function $(id) { return document.getElementById(id); }
 function aApp(m) { if (APP) APP.postMessage(m, ORIGEN); }
-function hayFaceId() { return false; } // Face ID desactivado de momento
+function hayFaceId() { return !!(ls(K_CRED) && ls(K_TOK) && window.PublicKeyCredential); }
 
 function darToken(t) { $('capa').classList.remove('on'); aApp({ t: 'mg-token', token: t || '' }); }
 
@@ -59,7 +60,7 @@ function faceId() {
     challenge: rnd(32), rpId: location.hostname, userVerification: 'required', timeout: 60000,
     allowCredentials: [{ type: 'public-key', id: unb64(ls(K_CRED)) }]
   }}).then(function () { desbloqueado = true; darToken(ls(K_TOK)); })
-    .catch(function () { $('msg').textContent = 'Pulsa el botón para usar Face ID'; });
+    .catch(function () { ls(K_CRED, null); ls(K_TOK, null); desbloqueado = false; darToken(''); });
 }
 
 function activarFaceId() {
@@ -68,7 +69,7 @@ function activarFaceId() {
     rp: { name: 'Finanzas', id: location.hostname },
     user: { id: rnd(16), name: 'finanzas', displayName: 'José Antonio' },
     pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
-    authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred' },
+    authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'required', requireResidentKey: true },
     timeout: 60000
   }}).then(function (cred) {
     ls(K_CRED, b64(cred.rawId)); ls(K_TOK, tokenNuevo); desbloqueado = true;
@@ -89,14 +90,13 @@ window.addEventListener('message', function (e) {
   } else if (m.t === 'mg-set' && m.token) {
     tokenNuevo = m.token;
     if (ls(K_CRED)) { ls(K_TOK, m.token); desbloqueado = true; }
-    else if (false) $('barra').classList.add('on');
+    else if (window.PublicKeyCredential) $('barra').classList.add('on');
   } else if (m.t === 'mg-clear') {
     ls(K_TOK, null); desbloqueado = false;
   }
 });
 
 document.addEventListener('DOMContentLoaded', function () {
-  ls(K_CRED, null); ls(K_TOK, null);
   $('btnFid').onclick = faceId;
   $('btnPin').onclick = function () { darToken(''); };
   $('btnSi').onclick = activarFaceId;
