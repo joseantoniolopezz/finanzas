@@ -32,6 +32,7 @@
   .barra button { border: none; border-radius: 12px; padding: 10px 14px; font: inherit; font-weight: 800; }
   .barra .si { background: #6C63FF; color: #fff; }
   .barra .no { background: #F3F2F8; color: #8B8FA3; }
+  #btnFid { display: none; }
   .msg { color: #8B8FA3; font-size: 14px; min-height: 18px; text-align: center; }
 </style>
 <script>
@@ -59,7 +60,7 @@ function faceId() {
     challenge: rnd(32), rpId: location.hostname, userVerification: 'required', timeout: 60000,
     allowCredentials: [{ type: 'public-key', id: unb64(ls(K_CRED)) }]
   }}).then(function () { desbloqueado = true; darToken(ls(K_TOK)); })
-    .catch(function () { $('msg').textContent = 'Pulsa el botón para usar Face ID'; });
+    .catch(function () { darToken(''); });
 }
 
 function activarFaceId() {
