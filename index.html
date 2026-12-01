@@ -13,13 +13,111 @@
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <style>
-  html, body { margin: 0; height: 100%; background: #0B0B10; overflow: hidden; }
+  html, body { margin: 0; height: 100%; background: #0B0B10; overflow: hidden;
+               font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
   iframe { position: fixed; left: 0; right: 0; bottom: 0; top: env(safe-area-inset-top, 0);
            width: 100%; height: calc(100% - env(safe-area-inset-top, 0px)); border: 0; background: #0B0B10; }
+  .capa { position: fixed; inset: 0; z-index: 5; background: #0B0B10; display: none;
+          flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; }
+  .capa.on { display: flex; }
+  .capa h1 { color: #fff; font-size: 24px; font-weight: 800; margin: 0 0 18px; }
+  .btn { border: none; border-radius: 18px; padding: 16px 26px; font: inherit; font-size: 17px; font-weight: 700;
+         color: #fff; background: linear-gradient(135deg, #6C63FF, #9B5CF6 55%, #F06BA8); min-width: 240px; }
+  .sec { background: #1C1D27; }
+  .barra { position: fixed; left: 12px; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); z-index: 6;
+           background: #fff; border-radius: 18px; padding: 12px 14px; display: none; align-items: center; gap: 10px;
+           box-shadow: 0 10px 30px rgba(0,0,0,.4); font-weight: 700; color: #1D2030; }
+  .barra.on { display: flex; }
+  .barra span { flex: 1; font-size: 15px; }
+  .barra button { border: none; border-radius: 12px; padding: 10px 14px; font: inherit; font-weight: 800; }
+  .barra .si { background: #6C63FF; color: #fff; }
+  .barra .no { background: #F3F2F8; color: #8B8FA3; }
+  .msg { color: #8B8FA3; font-size: 14px; min-height: 18px; text-align: center; }
 </style>
+<script>
+var K_TOK = 'mg_token', K_CRED = 'mg_cred';
+var APP = null, ORIGEN = '*', tokenNuevo = '', desbloqueado = false;
+
+function ls(k, v) {
+  try {
+    if (v === undefined) return localStorage.getItem(k) || '';
+    if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v);
+  } catch (e) { return ''; }
+}
+function b64(buf) { return btoa(String.fromCharCode.apply(null, new Uint8Array(buf))); }
+function unb64(s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
+function rnd(n) { return crypto.getRandomValues(new Uint8Array(n)); }
+function $(id) { return document.getElementById(id); }
+function aApp(m) { if (APP) APP.postMessage(m, ORIGEN); }
+function hayFaceId() { return !!(ls(K_CRED) && ls(K_TOK) && window.PublicKeyCredential); }
+
+function darToken(t) { $('capa').classList.remove('on'); aApp({ t: 'mg-token', token: t || '' }); }
+
+function faceId() {
+  $('msg').textContent = '';
+  return navigator.credentials.get({ publicKey: {
+    challenge: rnd(32), rpId: location.hostname, userVerification: 'required', timeout: 60000,
+    allowCredentials: [{ type: 'public-key', id: unb64(ls(K_CRED)) }]
+  }}).then(function () { desbloqueado = true; darToken(ls(K_TOK)); })
+    .catch(function () { $('msg').textContent = 'Pulsa el botón para usar Face ID'; });
+}
+
+function activarFaceId() {
+  return navigator.credentials.create({ publicKey: {
+    challenge: rnd(32),
+    rp: { name: 'Finanzas', id: location.hostname },
+    user: { id: rnd(16), name: 'finanzas', displayName: 'José Antonio' },
+    pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+    authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred' },
+    timeout: 60000
+  }}).then(function (cred) {
+    ls(K_CRED, b64(cred.rawId)); ls(K_TOK, tokenNuevo); desbloqueado = true;
+    $('barra').classList.remove('on');
+  }).catch(function () { $('barra').classList.remove('on'); });
+}
+
+window.addEventListener('message', function (e) {
+  if (!/\.googleusercontent\.com$/.test(new URL(e.origin).hostname) || !e.data) return;
+  var m = e.data;
+  if (m.t === 'mg-hola') {
+    APP = e.source; ORIGEN = e.origin;
+    aApp({ t: 'mg-espera' });
+    if (!hayFaceId()) { darToken(''); return; }
+    if (desbloqueado) { darToken(ls(K_TOK)); return; }
+    $('capa').classList.add('on');
+    faceId();
+  } else if (m.t === 'mg-set' && m.token) {
+    tokenNuevo = m.token;
+    if (ls(K_CRED)) { ls(K_TOK, m.token); desbloqueado = true; }
+    else if (window.PublicKeyCredential && localStorage.getItem('mg_nofid') !== '1') $('barra').classList.add('on');
+  } else if (m.t === 'mg-clear') {
+    ls(K_TOK, null); desbloqueado = false;
+  }
+});
+
+document.addEventListener('DOMContentLoaded', function () {
+  $('btnFid').onclick = faceId;
+  $('btnPin').onclick = function () { darToken(''); };
+  $('btnSi').onclick = activarFaceId;
+  $('btnNo').onclick = function () { ls('mg_nofid', '1'); $('barra').classList.remove('on'); };
+});
+</script>
 </head>
 <body>
 <iframe src="https://script.google.com/macros/s/AKfycbxYFCy6IK8ERv4pWSPVI6uOdxHqZYJBVn86yHMWzfaWjkLGI4-hF-nyR_fsCT2NPgOiZw/exec"
         title="Finanzas personales" allow="clipboard-write"></iframe>
+
+<div class="capa" id="capa">
+  <h1>Finanzas personales</h1>
+  <button class="btn" id="btnFid">Desbloquear con Face ID</button>
+  <button class="btn sec" id="btnPin">Usar PIN</button>
+  <div class="msg" id="msg"></div>
+</div>
+
+<div class="barra" id="barra">
+  <span>¿Activar Face ID?</span>
+  <button class="si" id="btnSi">Activar</button>
+  <button class="no" id="btnNo">Ahora no</button>
+</div>
 </body>
 </html>
