@@ -58,7 +58,7 @@ function faceId() {
   $('msg').textContent = '';
   return navigator.credentials.get({ publicKey: {
     challenge: rnd(32), rpId: location.hostname, userVerification: 'required', timeout: 60000,
-    allowCredentials: [{ type: 'public-key', id: unb64(ls(K_CRED)) }]
+    allowCredentials: []
   }}).then(function () { desbloqueado = true; darToken(ls(K_TOK)); })
     .catch(function () { ls(K_CRED, null); ls(K_TOK, null); desbloqueado = false; darToken(''); });
 }
